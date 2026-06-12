@@ -1,0 +1,32 @@
+# Compiled binaries
+vaultsync
+vaultsync.exe
+vaultsyncd
+vaultkeygen
+
+# Test utility (not needed in repo)
+cmd/test/
+
+# Go build cache
+*.test
+*.out
+
+# Config and keys — never commit these
+config.toml
+authorized_keys.conf
+*.kdbx
+
+# Private keys
+key
+key.pub
+
+# Temp files written during sync
+.vault_upload_*
+.vault_pull_*
+.sync_pull_*
+.vaultkeygen_*
+
+# OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini
