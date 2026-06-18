@@ -25,20 +25,19 @@ import (
 // ── Config ────────────────────────────────────────────────────────────────────
 
 const (
-	defaultListenAddr = "127.0.0.1:8080"
-	defaultVaultPath  = "/var/lib/vaultSync/passwords.kdbx"
-	defaultKeysPath   = "/etc/vaultSync/authorized_keys.conf"
-	defaultManifest   = "/var/lib/vaultSync/manifest.json"
-
-	// Requests older than this are rejected (replay protection)
-	maxRequestAge = 30 * time.Second
+	defaultListenAddr    = "127.0.0.1:8080"
+	defaultVaultPath     = "/var/lib/vaultSync/passwords.kdbx"
+	defaultKeysPath      = "/etc/vaultSync/authorized_keys.conf"
+	defaultManifest      = "/var/lib/vaultSync/manifest.json"
+	defaultConfigPath    = "/etc/vaultSync/vaultsyncd.conf"
+	maxRequestAge        = 30 * time.Second
 )
 
 type Config struct {
-	ListenAddr string
-	VaultPath  string
-	KeysPath   string
-	ManifestPath string
+	ListenAddr   string `toml:"listen_addr"`
+	VaultPath    string `toml:"vault_path"`
+	KeysPath     string `toml:"keys_path"`
+	ManifestPath string `toml:"manifest_path"`
 }
 
 func loadConfig() Config {
@@ -48,10 +47,41 @@ func loadConfig() Config {
 		KeysPath:     defaultKeysPath,
 		ManifestPath: defaultManifest,
 	}
+
+	// 1. Load from config file if it exists
+	if data, err := os.ReadFile(defaultConfigPath); err == nil {
+		// simple TOML-ish parser — just handle key = "value" lines
+		for _, raw := range strings.Split(string(data), "\n") {
+			line := strings.TrimSpace(raw)
+			if line == "" || strings.HasPrefix(line, "#") {
+				continue
+			}
+			parts := strings.SplitN(line, "=", 2)
+			if len(parts) != 2 {
+				continue
+			}
+			key := strings.TrimSpace(parts[0])
+			val := strings.Trim(strings.TrimSpace(parts[1]), `"`)
+			switch key {
+			case "listen_addr":
+				cfg.ListenAddr = val
+			case "vault_path":
+				cfg.VaultPath = val
+			case "keys_path":
+				cfg.KeysPath = val
+			case "manifest_path":
+				cfg.ManifestPath = val
+			}
+		}
+		log.Printf("loaded config from %s", defaultConfigPath)
+	}
+
+	// 2. Env vars override config file
 	if v := os.Getenv("VAULTSYNC_ADDR");     v != "" { cfg.ListenAddr = v }
 	if v := os.Getenv("VAULTSYNC_VAULT");    v != "" { cfg.VaultPath = v }
 	if v := os.Getenv("VAULTSYNC_KEYS");     v != "" { cfg.KeysPath = v }
 	if v := os.Getenv("VAULTSYNC_MANIFEST"); v != "" { cfg.ManifestPath = v }
+
 	return cfg
 }
 
