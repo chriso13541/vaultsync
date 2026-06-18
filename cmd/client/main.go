@@ -35,7 +35,7 @@ import (
 
 type Config struct {
 	ServerURL    string `toml:"server_url"`
-	FilePath     string `toml:"file_path"`    // any file, not just .kdbx
+	FilePath     string `toml:"file_path"` // any file, not just .kdbx
 	KeyPath      string `toml:"key_path"`
 	PollInterval int    `toml:"poll_interval"`
 }
@@ -111,12 +111,12 @@ func signedRequest(method, url string, body io.Reader, priv ed25519.PrivateKey) 
 		return nil, err
 	}
 	pub := priv.Public().(ed25519.PublicKey)
-	ts  := strconv.FormatInt(time.Now().Unix(), 10)
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
 	msg := fmt.Sprintf("%s:%s:%s", method, req.URL.Path, ts)
 	sig := ed25519.Sign(priv, []byte(msg))
 	req.Header.Set("X-Public-Key", base64.RawStdEncoding.EncodeToString(pub))
-	req.Header.Set("X-Timestamp",  ts)
-	req.Header.Set("X-Signature",  base64.RawStdEncoding.EncodeToString(sig))
+	req.Header.Set("X-Timestamp", ts)
+	req.Header.Set("X-Signature", base64.RawStdEncoding.EncodeToString(sig))
 	return req, nil
 }
 
@@ -148,7 +148,7 @@ type SyncStatus int
 const (
 	StatusIdle SyncStatus = iota
 	StatusSyncing
-	StatusCurrent  // checked and already up to date
+	StatusCurrent // checked and already up to date
 	StatusError
 )
 
@@ -180,7 +180,7 @@ func (s *Syncer) updateConfig(cfg Config) {
 
 func (s *Syncer) setStatus(st SyncStatus, err error) {
 	s.mu.Lock()
-	s.status  = st
+	s.status = st
 	s.lastErr = err
 	if st == StatusIdle {
 		s.lastSync = time.Now()
@@ -457,9 +457,9 @@ func showSettings(parent fyne.Window, cfg Config, syncer *Syncer, onSave func(Co
 
 	form := container.NewVBox(
 		widget.NewForm(
-			widget.NewFormItem("Server URL",    serverEntry),
-			widget.NewFormItem("Sync File",     container.NewBorder(nil, nil, nil, browseBtn, fileEntry)),
-			widget.NewFormItem("Key Path",      keyEntry),
+			widget.NewFormItem("Server URL", serverEntry),
+			widget.NewFormItem("Sync File", container.NewBorder(nil, nil, nil, browseBtn, fileEntry)),
+			widget.NewFormItem("Key Path", keyEntry),
 			widget.NewFormItem("Poll Interval", container.NewBorder(nil, nil, nil, widget.NewLabel("seconds"), pollEntry)),
 		),
 		widget.NewSeparator(),
@@ -493,15 +493,15 @@ func main() {
 	a := app.NewWithID("dev.vaultSync")
 
 	// ── Status labels ─────────────────────────────────────────────────────────
-	statusDot   := widget.NewLabel("●")
+	statusDot := widget.NewLabel("●")
 	statusLabel := widget.NewLabel("Idle")
 	lastSyncLbl := widget.NewLabel("Last sync: never")
-	fileLbl     := widget.NewLabel(filepath.Base(cfg.FilePath))
-	errorLbl    := widget.NewLabel("")
+	fileLbl := widget.NewLabel(filepath.Base(cfg.FilePath))
+	errorLbl := widget.NewLabel("")
 	errorLbl.Hide()
 
-	syncBtn     := widget.NewButton("Sync Now", nil)
-	pullBtn     := widget.NewButton("Force Pull", nil)
+	syncBtn := widget.NewButton("Sync Now", nil)
+	pullBtn := widget.NewButton("Force Pull", nil)
 	settingsBtn := widget.NewButton("Settings", nil)
 
 	updateUI := func(st SyncStatus, lastSync time.Time, syncErr error) {
@@ -560,7 +560,7 @@ func main() {
 		s := syncer
 		showSettings(w, cfg, s, func(newCfg Config) {
 			cfg = newCfg
-			fileLbl.SetText(truncatePath(newCfg.FilePath))
+			fileLbl.SetText(filepath.Base(newCfg.FilePath))
 			// Reload private key if key path changed
 			if p, err := loadPrivateKey(newCfg.KeyPath); err == nil {
 				s.mu.Lock()
@@ -571,8 +571,8 @@ func main() {
 	}
 
 	statusRow := container.NewHBox(statusDot, statusLabel)
-	btnRow    := container.NewGridWithColumns(3, syncBtn, pullBtn, settingsBtn)
-	content   := container.NewVBox(
+	btnRow := container.NewGridWithColumns(3, syncBtn, pullBtn, settingsBtn)
+	content := container.NewVBox(
 		statusRow,
 		lastSyncLbl,
 		widget.NewLabelWithStyle("File: ", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
@@ -670,10 +670,7 @@ func main() {
 
 	w.ShowAndRun()
 
-	ticker.Stop()
 	if watcher != nil {
 		watcher.Close()
 	}
 }
-
-
