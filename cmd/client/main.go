@@ -431,8 +431,12 @@ func showSettings(parent fyne.Window, cfg Config, syncer *Syncer, onSave func(Co
 
 	saveBtn := widget.NewButton("Save & Apply", func() {
 		poll, err := strconv.Atoi(pollEntry.Text)
-		if err != nil || poll < 10 {
-			dialog.ShowError(fmt.Errorf("poll interval must be a number >= 10 seconds"), w)
+		if err != nil || poll < 0 {
+			dialog.ShowError(fmt.Errorf("poll interval must be 0 (manual only) or a number >= 10 seconds"), w)
+			return
+		}
+		if poll > 0 && poll < 10 {
+			dialog.ShowError(fmt.Errorf("poll interval must be 0 (manual only) or >= 10 seconds"), w)
 			return
 		}
 		newCfg := Config{
@@ -469,6 +473,19 @@ func showSettings(parent fyne.Window, cfg Config, syncer *Syncer, onSave func(Co
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 func main() {
+	// ── Single instance check ─────────────────────────────────────────────────
+	lock, err := acquireLock()
+	if err != nil {
+		a := app.New()
+		w := a.NewWindow("vaultSync")
+		w.SetContent(widget.NewLabel("vaultSync is already running."))
+		w.Resize(fyne.NewSize(280, 60))
+		w.SetFixedSize(true)
+		w.ShowAndRun()
+		return
+	}
+	defer lock.Close()
+
 	cfg, cfgErr := loadConfig()
 
 	priv, keyErr := loadPrivateKey(cfg.KeyPath)
@@ -479,7 +496,7 @@ func main() {
 	statusDot   := widget.NewLabel("●")
 	statusLabel := widget.NewLabel("Idle")
 	lastSyncLbl := widget.NewLabel("Last sync: never")
-	fileLbl     := widget.NewLabel(truncatePath(cfg.FilePath))
+	fileLbl     := widget.NewLabel(filepath.Base(cfg.FilePath))
 	errorLbl    := widget.NewLabel("")
 	errorLbl.Hide()
 
@@ -569,6 +586,11 @@ func main() {
 	w.Resize(fyne.NewSize(300, 200))
 	w.SetFixedSize(true)
 	w.SetCloseIntercept(func() { w.Hide() })
+	w.Canvas().SetOnTypedKey(func(e *fyne.KeyEvent) {
+		if e.Name == fyne.KeyEscape {
+			w.Hide()
+		}
+	})
 
 	// System tray
 	if desk, ok := a.(desktop.App); ok {
@@ -632,13 +654,16 @@ func main() {
 		}()
 	}
 
-	// Poll ticker
-	ticker := time.NewTicker(time.Duration(cfg.PollInterval) * time.Second)
-	go func() {
-		for range ticker.C {
-			go syncer.Sync()
-		}
-	}()
+	// Poll ticker — 0 means manual only
+	if cfg.PollInterval > 0 {
+		ticker := time.NewTicker(time.Duration(cfg.PollInterval) * time.Second)
+		go func() {
+			for range ticker.C {
+				go syncer.Sync()
+			}
+		}()
+		defer ticker.Stop()
+	}
 
 	// Initial sync
 	go syncer.Sync()
@@ -651,10 +676,4 @@ func main() {
 	}
 }
 
-// truncatePath shortens long paths for display
-func truncatePath(p string) string {
-	if len(p) <= 40 {
-		return p
-	}
-	return "…" + p[len(p)-38:]
-}
+
