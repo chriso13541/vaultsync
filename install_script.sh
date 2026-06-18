@@ -45,7 +45,29 @@ chmod 750 "$DATA_DIR"
 chown root:root "$CONF_DIR"
 chmod 755 "$CONF_DIR"
 
-# ── Create empty keys file if it doesn't exist ───────────────────────────────
+# ── Create server config file if it doesn't exist ────────────────────────────
+CONF_FILE="$CONF_DIR/vaultsyncd.conf"
+if [ ! -f "$CONF_FILE" ]; then
+    echo "creating default server config…"
+    cat > "$CONF_FILE" <<'EOF'
+# vaultSync server configuration
+# Changes take effect on restart: systemctl restart vaultsyncd
+
+# Address and port to listen on (localhost only by default)
+listen_addr = "127.0.0.1:8080"
+
+# Path to the synced file on the server
+vault_path = "/var/lib/vaultSync/passwords.kdbx"
+
+# Authorized keys file (edit as root, reload with: systemctl reload vaultsyncd)
+keys_path = "/etc/vaultSync/authorized_keys.conf"
+
+# Manifest file (tracks hash + timestamp)
+manifest_path = "/var/lib/vaultSync/manifest.json"
+EOF
+    chown root:vaultsync "$CONF_FILE"
+    chmod 640 "$CONF_FILE"
+fi
 if [ ! -f "$KEYS_FILE" ]; then
     echo "creating empty keys file…"
     cat > "$KEYS_FILE" <<'EOF'
